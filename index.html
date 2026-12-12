@@ -18,6 +18,20 @@
     <p>微芝工房は、<a href="https://bash0c7-homepage.bash0c7.workers.dev/">bash</a>の屋号です。</p>
   </section>
 
+  <section id="news">
+    <h2>お知らせ</h2>
+    <ul>
+      <li><time datetime="2026-12-12">2026-12-12</time> 微芝工房のホームページを公開しました。</li>
+    </ul>
+  </section>
+
+  <section id="activity">
+    <h2>最近の活動</h2>
+    <ul id="activity-list">
+      <li>読み込み中です。</li>
+    </ul>
+  </section>
+
   <section id="links">
     <h2>リンク</h2>
     <ul>
@@ -26,5 +40,32 @@
     </ul>
   </section>
 </main>
+<script>
+const list = document.getElementById("activity-list");
+fetch("https://api.github.com/orgs/minishibakobo/repos?sort=pushed&direction=desc&per_page=20")
+  .then((res) => {
+    if (!res.ok) throw new Error(res.status);
+    return res.json();
+  })
+  .then((repos) => {
+    const items = repos.filter((r) => r.name !== "minishibakobo.github.io").slice(0, 10);
+    list.replaceChildren(...items.map((r) => {
+      const li = document.createElement("li");
+      const time = document.createElement("time");
+      time.dateTime = r.pushed_at;
+      time.textContent = r.pushed_at.slice(0, 10);
+      const a = document.createElement("a");
+      a.href = r.html_url;
+      a.textContent = r.name;
+      li.append(time, " ", a);
+      if (r.description) li.append(` — ${r.description}`);
+      return li;
+    }));
+    if (items.length === 0) list.innerHTML = '<li><a href="https://github.com/minishibakobo">GitHub</a>で見られます。</li>';
+  })
+  .catch(() => {
+    list.innerHTML = '<li>活動を読み込めませんでした。<a href="https://github.com/minishibakobo">GitHub</a>で見られます。</li>';
+  });
+</script>
 </body>
 </html>
