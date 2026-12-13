@@ -50,10 +50,39 @@ h2 {
   border-bottom: 1px solid var(--line);
 }
 
+h3 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
 ul {
   padding-left: 1.2rem;
 }
 
 li {
   margin: 0.4rem 0;
+}
+
+time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.type {
+  display: inline-block;
+  padding: 0 0.4em;
+  border: 1px solid var(--line);
+  border-radius: 0.4em;
+  font-size: 0.85em;
+  color: var(--accent);
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+img.grass {
+  max-width: 100%;
+  height: auto;
 }
