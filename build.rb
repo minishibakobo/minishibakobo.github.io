@@ -9,12 +9,14 @@ require "date"
 require "time"
 require "open3"
 require "fileutils"
-require_relative "vendor/funicular/lib/funicular"
 
 Encoding.default_external = Encoding::UTF_8
 
 ROOT = File.expand_path(__dir__)
 DIST = File.join(ROOT, "dist")
+FUNICULAR_REPO = "https://github.com/picoruby/funicular.git"
+FUNICULAR_SHA = "fe7f88700a201e80269a3e54221770b9ca0025f4"
+FUNICULAR_SRC = File.join(ROOT, "vendor", "funicular")
 FUNICULAR_DIR = File.join(ROOT, "funicular")
 APP_SOURCES = %w[funicular/components/pages.rb funicular/initializer.rb].freeze
 ORG = "minishibakobo"
@@ -22,6 +24,32 @@ NEWS_DAYS = 30
 PORTFOLIO_DAYS = 365
 REPOS_LIMIT = 10
 JST = "+09:00"
+
+def funicular_git(*args)
+  out, status = Open3.capture2("git", "-C", FUNICULAR_SRC, *args)
+  abort "git #{args.join(' ')} failed in #{FUNICULAR_SRC}" unless status.success?
+
+  out.strip
+end
+
+def funicular_pinned?
+  File.exist?(File.join(FUNICULAR_SRC, ".git")) &&
+    funicular_git("rev-parse", "HEAD") == FUNICULAR_SHA &&
+    funicular_git("status", "--porcelain").empty?
+end
+
+def ensure_funicular
+  unless funicular_pinned?
+    FileUtils.rm_rf(FUNICULAR_SRC)
+    FileUtils.mkdir_p(FUNICULAR_SRC)
+    funicular_git("init", "-q")
+    funicular_git("fetch", "-q", "--depth", "1", FUNICULAR_REPO, FUNICULAR_SHA)
+    funicular_git("checkout", "-q", FUNICULAR_SHA)
+  end
+  abort "vendor/funicular is not at #{FUNICULAR_SHA}" unless funicular_pinned?
+
+  require File.join(FUNICULAR_SRC, "lib", "funicular")
+end
 
 def load_timeline
   path = File.join(ROOT, "timeline.jsonl")
@@ -136,6 +164,7 @@ def render(name, parts)
   template.gsub(/\{\{(\w+)\}\}/) { parts.fetch(Regexp.last_match(1)) }
 end
 
+ensure_funicular
 Funicular::SSR::Runtime.boot!(FUNICULAR_DIR)
 entries = load_timeline
 repos = fetch_repos

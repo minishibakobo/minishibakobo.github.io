@@ -6,7 +6,7 @@
 
 - `timeline.jsonl` が活動記録のソース。1行1 entry、追記は1行足すだけ。
 - `build.rb`が`dist/`に静的サイトを生成する。GitHub APIは`gh api`で呼ぶ。
-- ニュース、ポートフォリオ、最近更新したrepoは、Funicularのcomponent（`funicular/`）が描く。ビルド時に`Funicular::SSR.render`でHTMLにし、ブラウザではPicoRuby.wasmが同じcomponentでhydrateする。Funicularは`vendor/funicular`（picoruby/funicularのsubmodule、tag 0.5.2）のsourceを読み、同じcommitに入っているPicoRuby.wasmを`dist/picoruby/`に置く。
+- ニュース、ポートフォリオ、最近更新したrepoは、Funicularのcomponent（`funicular/`）が描く。ビルド時に`Funicular::SSR.render`でHTMLにし、ブラウザではPicoRuby.wasmが同じcomponentでhydrateする。Funicularは`build.rb`の`FUNICULAR_SHA`に固定したpicoruby/funicularのcommit（tag 0.5.2）を`vendor/funicular`へ取得してsourceを読み、同じcommitに入っているPicoRuby.wasmを`dist/picoruby/`に置く。取得後にHEADがpinと一致することを確かめる。
 - GitHub Actions（`.github/workflows/pages.yml`）が main への push 時と毎日06:00 JST にビルドし、artifact を GitHub Pages へデプロイする。pull request ではビルドだけを走らせる。生成物は commit しない。
 - ビルド時に GitHub API で org の public repo 概要を取得して静的に埋め込む。草は org に contribution calendar がないため、org 配下 repo の直近1年の全 commit を JST の日付で集計して SVG を自前生成し、ページに直接埋め込む。
 - API の取得に失敗したらビルドを止める。デプロイされないので、前回のサイトがそのまま表示され続ける。
@@ -32,7 +32,6 @@
 `gh auth login`済みの環境で:
 
 ```sh
-git submodule update --init
 bundle install
 ruby build.rb
 bundle exec ruby -run -e httpd dist -p 8000
