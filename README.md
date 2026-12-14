@@ -6,9 +6,10 @@
 
 - `timeline.jsonl` が活動記録のソース。1行1 entry、追記は1行足すだけ。
 - `build.rb`（Ruby、標準ライブラリのみ）が `dist/` に静的サイトを生成する。
-- GitHub Actions（`.github/workflows/pages.yml`）が push 時と毎日06:00 JST にビルドし、artifact を GitHub Pages へデプロイする。生成物は commit しない。
-- ビルド時に GitHub API で org の public repo 概要を取得して静的に埋め込む。草は org に contribution calendar がないため、org 配下 repo の commit を日付集計して SVG を自前生成する。取得失敗時は該当 section をリンク表示に落としてビルドを続ける。
-- 不変部分（屋号説明、リンク等）は `templates/index.html` が持ち、生成部分だけを `{{TIMELINE}}` 等のプレースホルダへ差し替える。ビルド自体が失敗した場合はデプロイされず、前回のサイトがそのまま表示され続ける。
+- GitHub Actions（`.github/workflows/pages.yml`）が main への push 時と毎日06:00 JST にビルドし、artifact を GitHub Pages へデプロイする。pull request ではビルドだけを走らせる。生成物は commit しない。
+- ビルド時に GitHub API で org の public repo 概要を取得して静的に埋め込む。草は org に contribution calendar がないため、org 配下 repo の直近1年の全 commit を JST の日付で集計して SVG を自前生成し、ページに直接埋め込む。
+- API の取得に失敗したらビルドを止める。デプロイされないので、前回のサイトがそのまま表示され続ける。
+- 不変部分（屋号説明、リンク等）は `templates/index.html` と `templates/archive.html` が持ち、生成部分だけを `{{TIMELINE}}` 等のプレースホルダへ差し替える。タイムラインは最新20件をトップに出し、全件を `archive.html` に出す。
 
 ## timeline.jsonl の書き方
 
@@ -27,9 +28,11 @@
 ## ローカルビルド
 
 ```sh
-ruby build.rb
+GITHUB_TOKEN=... ruby build.rb
 # dist/index.html をブラウザで開く
 ```
+
+token なしでも動くが、GitHub API の未認証 rate limit（1時間60回）を超えるとビルドが止まる。
 
 ## Pages 設定
 

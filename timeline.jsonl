@@ -1,6 +1,6 @@
 {"date":"2026-12-13","type":"掲載","title":"awesome-spinel に3件掲載されました","url":"https://github.com/aristotelesbr/awesome-spinel","links":[{"label":"rubocop-spinelable","url":"https://github.com/minishibakobo/rubocop-spinelable"},{"label":"spinel-mrbgem","url":"https://github.com/minishibakobo/spinel-mrbgem"},{"label":"picoruby-multicore","url":"https://github.com/minishibakobo/picoruby-multicore"}],"portfolio":true}
 {"date":"2026-12-12","type":"お知らせ","title":"微芝工房のホームページを公開しました","url":"https://minishibakobo.github.io/"}
-{"date":"2026-12-04","type":"登壇","title":"RubyWorld Conference 2026 でｽﾀｯｸﾁｬﾝのPicoRuby版一式の話をしました","portfolio":true,"note":"資料リンクは後で追加"}
+{"date":"2026-12-04","type":"登壇","title":"RubyWorld Conference 2026 でｽﾀｯｸﾁｬﾝのPicoRuby版一式の話をしました","url":"https://bash0c7-homepage.bash0c7.workers.dev/posts/2026-12-04-163148.html","links":[{"label":"資料","url":"https://speakerdeck.com/bash0c7/rwc2026-stackchan"},{"label":"プレスリリース","url":"https://prtimes.jp/main/html/rd/p/000000066.000137280.html"}],"portfolio":true}
 {"date":"2026-12-04","type":"公開","title":"rubocop-spinelable を公開しました","url":"https://github.com/minishibakobo/rubocop-spinelable","note":"Spinel が受け付けない Ruby コードを報告する RuboCop プラグイン","portfolio":true}
-{"date":"2026-11-21","type":"登壇","title":"仙台Ruby会議03 で登壇しました","portfolio":true,"note":"正式タイトルと資料リンクは後で追加"}
-{"date":"2026-11-08","type":"登壇","title":"大江戸Ruby会議11 でフリートークをしました","portfolio":true,"note":"正式タイトルと資料リンクは後で追加"}
+{"date":"2026-11-21","type":"登壇","title":"仙台Ruby会議03 で「How to craft YOUR handmade PicoRuby Instrument」を話しました","url":"https://bash0c7-homepage.bash0c7.workers.dev/posts/2026-11-21-135453.html","links":[{"label":"資料","url":"https://speakerdeck.com/bash0c7/koukaiban-picoruby-instrument"},{"label":"プレスリリース","url":"https://prtimes.jp/main/html/rd/p/000000065.000137280.html"}],"portfolio":true}
+{"date":"2026-11-08","type":"登壇","title":"大江戸Ruby会議11 でフリートークをしました","portfolio":true}

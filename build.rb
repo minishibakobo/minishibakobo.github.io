@@ -4,10 +4,10 @@
 # 微芝工房サイトのビルド。
 # timeline.jsonl（1行1 entry）を読み、dist/index.html と dist/archive.html を生成する。
 # GitHub の public repo 概要と草SVGはビルド時に取得し、静的に埋め込む。
-# 取得に失敗してもビルドは止めない（該当 section を省く）。
 
 require "json"
 require "date"
+require "time"
 require "net/http"
 require "uri"
 require "fileutils"
@@ -18,9 +18,9 @@ Encoding.default_external = Encoding::UTF_8
 ROOT = File.expand_path(__dir__)
 DIST = File.join(ROOT, "dist")
 ORG = "minishibakobo"
-USER = "bash0C7"
 TYPES = %w[登壇 掲載 公開 お知らせ 更新].freeze
 TIMELINE_LIMIT = 20
+JST = "+09:00"
 
 def esc(text)
   CGI.escapeHTML(text.to_s)
@@ -45,13 +45,13 @@ def load_timeline
       abort "timeline.jsonl:#{lineno}: unknown type #{entry['type'].inspect} (allowed: #{TYPES.join('/')})"
     end
     begin
-      entry["_date"] = Date.parse(entry["date"])
+      entry["_date"] = Date.iso8601(entry["date"].to_s)
     rescue Date::Error
-      abort "timeline.jsonl:#{lineno}: bad date #{entry['date'].inspect}"
+      abort "timeline.jsonl:#{lineno}: bad date #{entry['date'].inspect} (YYYY-MM-DD)"
     end
     entries << entry
   end
-  entries.sort_by { |e| e["_date"] }.reverse
+  entries.each_with_index.sort_by { |e, i| [-e["_date"].jd, i] }.map(&:first)
 end
 
 def fetch_json(url)
@@ -64,66 +64,59 @@ def fetch_json(url)
   res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 20) do |http|
     http.request(req)
   end
-  return nil unless res.is_a?(Net::HTTPSuccess)
+  abort "fetch failed: #{url}: HTTP #{res.code} #{res.body.to_s[0, 200]}" unless res.is_a?(Net::HTTPSuccess)
 
   JSON.parse(res.body)
-rescue StandardError => e
-  warn "fetch failed: #{url}: #{e.class}: #{e.message}"
-  nil
 end
 
 def fetch_repos
-  repos = fetch_json("https://api.github.com/orgs/#{ORG}/repos?sort=pushed&direction=desc&per_page=100")
-  return [] unless repos.is_a?(Array)
-
-  repos.reject { |r| r["name"] == "#{ORG}.github.io" || r["fork"] || r["archived"] }
+  fetch_json("https://api.github.com/orgs/#{ORG}/repos?sort=pushed&direction=desc&per_page=100")
+    .reject { |r| r["name"] == "#{ORG}.github.io" || r["fork"] || r["archived"] }
 end
 
-# org には contribution calendar がないため、org 配下 repo の commit を
-# 日付ごとに集計して草SVGを自前生成する。直近1年、repo ごとに最大300 commit。
-def org_grass_svg(repos)
-  return nil if repos.empty?
+def today_jst
+  Time.now.getlocal(JST).to_date
+end
 
-  since = (Date.today - 364).iso8601
+def org_grass_svg(repos)
+  today = today_jst
+  first = today - 364
+  since = Time.new(first.year, first.month, first.day, 0, 0, 0, JST)
   counts = Hash.new(0)
   repos.each do |repo|
-    next if repo["pushed_at"].to_s[0, 10] < since
+    next if Time.iso8601(repo["pushed_at"]) < since
 
-    3.times do |page|
+    page = 1
+    loop do
       commits = fetch_json(
         "https://api.github.com/repos/#{ORG}/#{repo['name']}/commits" \
-        "?since=#{since}T00:00:00Z&per_page=100&page=#{page + 1}"
+        "?since=#{since.utc.iso8601}&per_page=100&page=#{page}"
       )
-      break unless commits.is_a?(Array) && !commits.empty?
-
       commits.each do |commit|
-        date = commit.dig("commit", "committer", "date").to_s[0, 10]
-        counts[date] += 1 unless date.empty?
+        date = Time.iso8601(commit.dig("commit", "committer", "date")).getlocal(JST).to_date
+        counts[date] += 1
       end
       break if commits.size < 100
+
+      page += 1
     end
   end
-  return nil if counts.empty?
 
-  colors = %w[#e3e8dc #b7d8ae #7cb872 #3f7d3a #26551f]
   cell = 10
   gap = 3
-  start = Date.today - 364
-  start -= start.wday
-  weeks = ((Date.today - start) / 7).ceil + 1
-  rects = []
-  (start..Date.today).each do |date|
-    week = (date - start).to_i / 7
-    x = week * (cell + gap)
+  start = first - first.wday
+  weeks = ((today - start).to_i / 7) + 1
+  rects = (start..today).map do |date|
+    x = ((date - start).to_i / 7) * (cell + gap)
     y = date.wday * (cell + gap)
-    count = counts[date.iso8601]
+    count = counts[date]
     level = count.zero? ? 0 : [1 + Math.log2(count).floor, 4].min
-    rects << %(<rect x="#{x}" y="#{y}" width="#{cell}" height="#{cell}" rx="2" ) +
-             %(fill="#{colors[level]}"><title>#{date}: #{count} commits</title></rect>)
+    %(<rect x="#{x}" y="#{y}" width="#{cell}" height="#{cell}" rx="2" class="g#{level}">) +
+      %(<title>#{date}: #{count} commits</title></rect>)
   end
   width = weeks * (cell + gap)
   height = 7 * (cell + gap)
-  %(<svg xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{height}" ) +
+  %(<svg class="grass" xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{height}" ) +
     %(viewBox="0 0 #{width} #{height}" role="img" ) +
     %(aria-label="#{ORG} の直近1年の commit 活動">#{rects.join}</svg>)
 end
@@ -141,7 +134,7 @@ def entry_html(entry)
 end
 
 def repo_html(repo)
-  pushed = repo["pushed_at"].to_s[0, 10]
+  pushed = Time.iso8601(repo["pushed_at"]).getlocal(JST).to_date.iso8601
   meta = [repo["language"], ("★#{repo['stargazers_count']}" if repo["stargazers_count"].to_i.positive?)].compact.join(" / ")
   desc = repo["description"] ? " — #{esc(repo['description'])}" : ""
   meta_html = meta.empty? ? "" : %( <span class="note">(#{esc(meta)})</span>)
@@ -149,57 +142,44 @@ def repo_html(repo)
     %(<a href="#{esc(repo['html_url'])}">#{esc(repo['name'])}</a>#{desc}#{meta_html}</li>)
 end
 
+def list_html(entries)
+  "<ul>\n#{entries.map { |e| entry_html(e) }.join("\n")}\n</ul>"
+end
+
+def render(name, parts)
+  template = File.read(File.join(ROOT, "templates", name), encoding: "UTF-8")
+  template.gsub(/\{\{(\w+)\}\}/) { parts.fetch(Regexp.last_match(1)) }
+end
+
 entries = load_timeline
 repos = fetch_repos
 grass = org_grass_svg(repos)
 
-FileUtils.rm_rf(DIST)
-FileUtils.mkdir_p(DIST)
-FileUtils.cp(File.join(ROOT, "style.css"), File.join(DIST, "style.css"))
-icon = File.join(ROOT, "icon.png")
-FileUtils.cp(icon, File.join(DIST, "icon.png")) if File.exist?(icon)
-File.write(File.join(DIST, "grass.svg"), grass) if grass
-
-timeline_html = "<ul>\n#{entries.first(TIMELINE_LIMIT).map { |e| entry_html(e) }.join("\n")}\n</ul>"
+timeline_html = list_html(entries.first(TIMELINE_LIMIT))
+timeline_html += %(\n<p><a href="archive.html">以前の活動</a></p>) if entries.size > TIMELINE_LIMIT
 
 portfolio = entries.select { |e| e["portfolio"] }
 portfolio_html = TYPES.filter_map do |type|
   items = portfolio.select { |e| e["type"] == type }
   next if items.empty?
 
-  "<h3>#{esc(type)}</h3>\n<ul>\n#{items.map { |e| entry_html(e) }.join("\n")}\n</ul>"
+  "<h3>#{esc(type)}</h3>\n#{list_html(items)}"
 end.join("\n")
 portfolio_html = "<p>準備中です。</p>" if portfolio_html.empty?
 
-repos_html = if repos.empty?
-               %(<p><a href="https://github.com/#{ORG}">GitHub</a>で見られます。</p>)
-             else
-               "<ul>\n#{repos.first(10).map { |r| repo_html(r) }.join("\n")}\n</ul>"
-             end
+repos_html = "<ul>\n#{repos.first(10).map { |r| repo_html(r) }.join("\n")}\n</ul>"
+grass_html = %(<p><a href="https://github.com/#{ORG}">#{grass}</a></p>)
 
-grass_html = if grass
-               %(<p><a href="https://github.com/#{ORG}"><img class="grass" src="grass.svg" ) +
-                 %(alt="#{ORG} の直近1年の commit 活動"></a></p>)
-             else
-               %(<p><a href="https://github.com/#{ORG}">GitHub</a>で見られます。</p>)
-             end
+FileUtils.rm_rf(DIST)
+FileUtils.mkdir_p(DIST)
+FileUtils.cp(File.join(ROOT, "style.css"), File.join(DIST, "style.css"))
+FileUtils.cp(File.join(ROOT, "icon.png"), File.join(DIST, "icon.png"))
+File.write(File.join(DIST, "index.html"), render("index.html", {
+  "TIMELINE" => timeline_html,
+  "PORTFOLIO" => portfolio_html,
+  "REPOS" => repos_html,
+  "GRASS" => grass_html
+}))
+File.write(File.join(DIST, "archive.html"), render("archive.html", { "TIMELINE" => list_html(entries) }))
 
-# 不変部分は templates/index.html が持ち、生成部分だけを差し替える。
-# ビルドが失敗した場合はデプロイされず、前回のサイトがそのまま表示され続ける。
-template = File.read(File.join(ROOT, "templates/index.html"), encoding: "UTF-8")
-index_html = template
-             .gsub("{{TIMELINE}}") { timeline_html }
-             .gsub("{{PORTFOLIO}}") { portfolio_html }
-             .gsub("{{REPOS}}") { repos_html }
-             .gsub("{{GRASS}}") { grass_html }
-File.write(File.join(DIST, "index.html"), index_html)
-
-archive_html = template
-               .gsub(%r{<title>.*?</title>}) { "<title>活動アーカイブ | 微芝工房</title>" }
-               .gsub("{{TIMELINE}}") { "<ul>\n#{entries.map { |e| entry_html(e) }.join("\n")}\n</ul>" }
-               .gsub("{{PORTFOLIO}}") { portfolio_html }
-               .gsub("{{REPOS}}") { repos_html }
-               .gsub("{{GRASS}}") { grass_html }
-File.write(File.join(DIST, "archive.html"), archive_html)
-
-puts "built: #{entries.size} entries, #{repos.size} repos, grass=#{grass ? 'yes' : 'no'}"
+puts "built: #{entries.size} entries, #{repos.size} repos, #{grass.scan('<rect').size} grass cells"
