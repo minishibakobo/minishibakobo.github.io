@@ -6,16 +6,6 @@
   --line: #dfe5d8;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fg: #e6ebe2;
-    --muted: #a3ad9f;
-    --bg: #161a16;
-    --accent: #8cc784;
-    --line: #2d362c;
-  }
-}
-
 body {
   margin: 0 auto;
   max-width: 40rem;
@@ -50,10 +40,59 @@ h2 {
   border-bottom: 1px solid var(--line);
 }
 
+h3 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+}
+
 ul {
   padding-left: 1.2rem;
 }
 
 li {
   margin: 0.4rem 0;
+}
+
+li > * + * {
+  margin-left: 0.35em;
+}
+
+.links::before {
+  content: "[";
+}
+
+.links::after {
+  content: "]";
+}
+
+.links > span + span::before {
+  content: " / ";
+}
+
+.desc::before {
+  content: "— ";
+}
+
+time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.type {
+  display: inline-block;
+  padding: 0 0.4em;
+  border: 1px solid var(--line);
+  border-radius: 0.4em;
+  font-size: 0.85em;
+  color: var(--accent);
+}
+
+.note {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+svg.grass {
+  max-width: 100%;
+  height: auto;
 }
