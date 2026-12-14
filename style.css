@@ -4,26 +4,6 @@
   --bg: #fbfbf7;
   --accent: #3f7d3a;
   --line: #dfe5d8;
-  --g0: #e3e8dc;
-  --g1: #b7d8ae;
-  --g2: #7cb872;
-  --g3: #3f7d3a;
-  --g4: #26551f;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fg: #e6ebe2;
-    --muted: #a3ad9f;
-    --bg: #161a16;
-    --accent: #8cc784;
-    --line: #2d362c;
-    --g0: #242b23;
-    --g1: #2f5a2a;
-    --g2: #3f7d3a;
-    --g3: #6aa862;
-    --g4: #a6d99d;
-  }
 }
 
 body {
@@ -73,6 +53,26 @@ li {
   margin: 0.4rem 0;
 }
 
+li > * + * {
+  margin-left: 0.35em;
+}
+
+.links::before {
+  content: "[";
+}
+
+.links::after {
+  content: "]";
+}
+
+.links > span + span::before {
+  content: " / ";
+}
+
+.desc::before {
+  content: "— ";
+}
+
 time {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -96,9 +96,3 @@ svg.grass {
   max-width: 100%;
   height: auto;
 }
-
-.g0 { fill: var(--g0); }
-.g1 { fill: var(--g1); }
-.g2 { fill: var(--g2); }
-.g3 { fill: var(--g3); }
-.g4 { fill: var(--g4); }

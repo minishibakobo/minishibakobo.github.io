@@ -5,11 +5,13 @@
 ## 仕組み
 
 - `timeline.jsonl` が活動記録のソース。1行1 entry、追記は1行足すだけ。
-- `build.rb`（Ruby、標準ライブラリのみ）が `dist/` に静的サイトを生成する。
+- `build.rb`が`dist/`に静的サイトを生成する。GitHub APIは`gh api`で呼ぶ。
+- ニュース、ポートフォリオ、最近更新したrepoは、Funicularのcomponent（`funicular/`）が描く。ビルド時に`Funicular::SSR.render`でHTMLにし、ブラウザではPicoRuby.wasmが同じcomponentでhydrateする。Funicularは`vendor/funicular`（picoruby/funicularのsubmodule、tag 0.5.2）のsourceを読み、同じcommitに入っているPicoRuby.wasmを`dist/picoruby/`に置く。
 - GitHub Actions（`.github/workflows/pages.yml`）が main への push 時と毎日06:00 JST にビルドし、artifact を GitHub Pages へデプロイする。pull request ではビルドだけを走らせる。生成物は commit しない。
 - ビルド時に GitHub API で org の public repo 概要を取得して静的に埋め込む。草は org に contribution calendar がないため、org 配下 repo の直近1年の全 commit を JST の日付で集計して SVG を自前生成し、ページに直接埋め込む。
 - API の取得に失敗したらビルドを止める。デプロイされないので、前回のサイトがそのまま表示され続ける。
-- 不変部分（屋号説明、リンク等）は `templates/index.html` と `templates/archive.html` が持ち、生成部分だけを `{{TIMELINE}}` 等のプレースホルダへ差し替える。タイムラインは最新20件をトップに出し、全件を `archive.html` に出す。
+- 不変部分（屋号説明、草、リンク等）は`templates/index.html`と`templates/list.html`が持ち、`{{APP}}`等のプレースホルダへ生成部分を差し替える。
+- トップには直近30日のニュース、直近1年のポートフォリオ、最近更新したrepo10件を出す。全件は`archive.html`（ニュース）と`works.html`（ポートフォリオ）に出す。
 
 ## timeline.jsonl の書き方
 
@@ -23,16 +25,30 @@
 - `portfolio`（任意）: `true` でポートフォリオ section に抽出
 - `note`（任意）: 一言
 
-粒度: 1出来事1行、月数件程度。登壇はイベント日で1件、資料リンクは後から同じ行に足す。掲載はまとめて1件。
+粒度: 1出来事1行、月数件程度。登壇はイベント日で1件にし、`url`に登壇の日記、`links`に登壇資料だけを置く。プレスリリースは登壇の行に入れず、`掲載`の行にする。掲載はまとめて1件。
 
 ## ローカルビルド
 
+`gh auth login`済みの環境で:
+
 ```sh
-GITHUB_TOKEN=... ruby build.rb
-# dist/index.html をブラウザで開く
+git submodule update --init
+bundle install
+ruby build.rb
+bundle exec ruby -run -e httpd dist -p 8000
 ```
 
-token なしでも動くが、GitHub API の未認証 rate limit（1時間60回）を超えるとビルドが止まる。
+http://127.0.0.1:8000/ を開く。`file://`で開くとhydrateせず、ビルド時のHTMLだけが表示される。
+
+## 検査
+
+```sh
+bundle exec ruby test/hydration_check.rb
+ruby test/check_timeline.rb
+```
+
+- `test/hydration_check.rb`: `dist/`をheadless Chromeで開き、hydrateがビルド時のDOMを使い回すこと、ブラウザでの描画がビルド時のHTMLと一致すること、consoleに何も出ないことを確かめる。GitHub Actionsでもビルドの後に走る。Chromeの場所は`CHROME`で変えられる。
+- `test/check_timeline.rb`: `timeline.jsonl`の全リンクが開けること、記事を主リンクにした行のrepoリンクが記事内で言及されていることを確かめる。`timeline.jsonl`を編集したら走らせる。
 
 ## Pages 設定
 

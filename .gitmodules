@@ -1,0 +1,3 @@
+[submodule "vendor/funicular"]
+	path = vendor/funicular
+	url = https://github.com/picoruby/funicular

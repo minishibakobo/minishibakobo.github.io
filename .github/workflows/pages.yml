@@ -22,13 +22,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: "4.0"
+          bundler-cache: true
       - name: Build site
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: ruby build.rb
+      - name: Check hydration
+        timeout-minutes: 5
+        env:
+          CHROME: google-chrome
+        run: bundle exec ruby test/hydration_check.rb
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

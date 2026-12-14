@@ -2,29 +2,26 @@
 # frozen_string_literal: true
 
 # 微芝工房サイトのビルド。
-# timeline.jsonl（1行1 entry）を読み、dist/index.html と dist/archive.html を生成する。
 # GitHub の public repo 概要と草SVGはビルド時に取得し、静的に埋め込む。
 
 require "json"
 require "date"
 require "time"
-require "net/http"
-require "uri"
+require "open3"
 require "fileutils"
-require "cgi"
+require_relative "vendor/funicular/lib/funicular"
 
 Encoding.default_external = Encoding::UTF_8
 
 ROOT = File.expand_path(__dir__)
 DIST = File.join(ROOT, "dist")
+FUNICULAR_DIR = File.join(ROOT, "funicular")
+APP_SOURCES = %w[funicular/components/pages.rb funicular/initializer.rb].freeze
 ORG = "minishibakobo"
-TYPES = %w[登壇 掲載 公開 お知らせ 更新].freeze
-TIMELINE_LIMIT = 20
+NEWS_DAYS = 30
+PORTFOLIO_DAYS = 365
+REPOS_LIMIT = 10
 JST = "+09:00"
-
-def esc(text)
-  CGI.escapeHTML(text.to_s)
-end
 
 def load_timeline
   path = File.join(ROOT, "timeline.jsonl")
@@ -41,8 +38,8 @@ def load_timeline
     %w[date type title].each do |key|
       abort "timeline.jsonl:#{lineno}: missing #{key}" if entry[key].to_s.empty?
     end
-    unless TYPES.include?(entry["type"])
-      abort "timeline.jsonl:#{lineno}: unknown type #{entry['type'].inspect} (allowed: #{TYPES.join('/')})"
+    unless SiteView::TYPES.include?(entry["type"])
+      abort "timeline.jsonl:#{lineno}: unknown type #{entry['type'].inspect} (allowed: #{SiteView::TYPES.join('/')})"
     end
     begin
       entry["_date"] = Date.iso8601(entry["date"].to_s)
@@ -54,23 +51,15 @@ def load_timeline
   entries.each_with_index.sort_by { |e, i| [-e["_date"].jd, i] }.map(&:first)
 end
 
-def fetch_json(url)
-  uri = URI(url)
-  req = Net::HTTP::Get.new(uri)
-  req["Accept"] = "application/vnd.github+json"
-  req["User-Agent"] = "minishibakobo-site-build"
-  token = ENV["GITHUB_TOKEN"]
-  req["Authorization"] = "Bearer #{token}" if token && !token.empty?
-  res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 20) do |http|
-    http.request(req)
-  end
-  abort "fetch failed: #{url}: HTTP #{res.code} #{res.body.to_s[0, 200]}" unless res.is_a?(Net::HTTPSuccess)
+def gh_api(path)
+  out, err, status = Open3.capture3("gh", "api", "--paginate", "--slurp", path)
+  abort "gh api #{path} failed: #{err.strip}" unless status.success?
 
-  JSON.parse(res.body)
+  JSON.parse(out).flatten(1)
 end
 
 def fetch_repos
-  fetch_json("https://api.github.com/orgs/#{ORG}/repos?sort=pushed&direction=desc&per_page=100")
+  gh_api("orgs/#{ORG}/repos?sort=pushed&direction=desc&per_page=100")
     .reject { |r| r["name"] == "#{ORG}.github.io" || r["fork"] || r["archived"] }
 end
 
@@ -86,22 +75,13 @@ def org_grass_svg(repos)
   repos.each do |repo|
     next if Time.iso8601(repo["pushed_at"]) < since
 
-    page = 1
-    loop do
-      commits = fetch_json(
-        "https://api.github.com/repos/#{ORG}/#{repo['name']}/commits" \
-        "?since=#{since.utc.iso8601}&per_page=100&page=#{page}"
-      )
-      commits.each do |commit|
-        date = Time.iso8601(commit.dig("commit", "committer", "date")).getlocal(JST).to_date
-        counts[date] += 1
-      end
-      break if commits.size < 100
-
-      page += 1
+    gh_api("repos/#{ORG}/#{repo['name']}/commits?since=#{since.utc.iso8601}&per_page=100").each do |commit|
+      date = Time.iso8601(commit.dig("commit", "committer", "date")).getlocal(JST).to_date
+      counts[date] += 1
     end
   end
 
+  colors = %w[#e3e8dc #b7d8ae #7cb872 #3f7d3a #26551f]
   cell = 10
   gap = 3
   start = first - first.wday
@@ -111,39 +91,44 @@ def org_grass_svg(repos)
     y = date.wday * (cell + gap)
     count = counts[date]
     level = count.zero? ? 0 : [1 + Math.log2(count).floor, 4].min
-    %(<rect x="#{x}" y="#{y}" width="#{cell}" height="#{cell}" rx="2" class="g#{level}">) +
+    %(<rect x="#{x}" y="#{y}" width="#{cell}" height="#{cell}" rx="2" fill="#{colors[level]}">) +
       %(<title>#{date}: #{count} commits</title></rect>)
   end
   width = weeks * (cell + gap)
   height = 7 * (cell + gap)
   %(<svg class="grass" xmlns="http://www.w3.org/2000/svg" width="#{width}" height="#{height}" ) +
     %(viewBox="0 0 #{width} #{height}" role="img" ) +
-    %(aria-label="#{ORG} の直近1年の commit 活動">#{rects.join}</svg>)
+    %(aria-label="#{ORG}の直近1年のcommit">#{rects.join}</svg>)
 end
 
-def entry_html(entry)
-  title = esc(entry["title"])
-  title = %(<a href="#{esc(entry['url'])}">#{title}</a>) if entry["url"]
-  links = Array(entry["links"]).map do |link|
-    %(<a href="#{esc(link['url'])}">#{esc(link['label'])}</a>)
-  end
-  note = entry["note"] ? %( <span class="note">#{esc(entry['note'])}</span>) : ""
-  links_html = links.empty? ? "" : %( <span class="links">[#{links.join(' / ')}]</span>)
-  %(<li><time datetime="#{esc(entry['date'])}">#{esc(entry['date'])}</time> ) +
-    %(<span class="type">#{esc(entry['type'])}</span> #{title}#{links_html}#{note}</li>)
+def entry_state(entry)
+  entry.slice("date", "type", "title", "url", "links", "note")
 end
 
-def repo_html(repo)
-  pushed = Time.iso8601(repo["pushed_at"]).getlocal(JST).to_date.iso8601
-  meta = [repo["language"], ("★#{repo['stargazers_count']}" if repo["stargazers_count"].to_i.positive?)].compact.join(" / ")
-  desc = repo["description"] ? " — #{esc(repo['description'])}" : ""
-  meta_html = meta.empty? ? "" : %( <span class="note">(#{esc(meta)})</span>)
-  %(<li><time datetime="#{esc(pushed)}">#{esc(pushed)}</time> ) +
-    %(<a href="#{esc(repo['html_url'])}">#{esc(repo['name'])}</a>#{desc}#{meta_html}</li>)
+def repo_state(repo)
+  {
+    "name" => repo["name"],
+    "url" => repo["html_url"],
+    "pushed" => Time.iso8601(repo["pushed_at"]).getlocal(JST).to_date.iso8601,
+    "description" => repo["description"]
+  }
 end
 
-def list_html(entries)
-  "<ul>\n#{entries.map { |e| entry_html(e) }.join("\n")}\n</ul>"
+def scripts_html(state)
+  json = JSON.generate(state).gsub("<", "\\u003c")
+  [
+    %(<script>window.__FUNICULAR_STATE__ = #{json};</script>),
+    *APP_SOURCES.map { |path| %(<script type="text/ruby" src="#{path}"></script>) },
+    %(<script src="picoruby/init.iife.js"></script>)
+  ].join("\n")
+end
+
+def write_page(file, template, path, state, parts = {})
+  html = Funicular::SSR.render(path: path, state: state, source_dir: FUNICULAR_DIR)[:html]
+  abort "no Funicular route for #{path}" if html.empty?
+
+  page = render(template, parts.merge("APP" => html, "SCRIPTS" => scripts_html(state)))
+  File.write(File.join(DIST, file), page)
 end
 
 def render(name, parts)
@@ -151,35 +136,41 @@ def render(name, parts)
   template.gsub(/\{\{(\w+)\}\}/) { parts.fetch(Regexp.last_match(1)) }
 end
 
+Funicular::SSR::Runtime.boot!(FUNICULAR_DIR)
 entries = load_timeline
 repos = fetch_repos
 grass = org_grass_svg(repos)
 
-timeline_html = list_html(entries.first(TIMELINE_LIMIT))
-timeline_html += %(\n<p><a href="archive.html">以前の活動</a></p>) if entries.size > TIMELINE_LIMIT
-
+today = today_jst
+news = entries.select { |e| e["_date"] > today - NEWS_DAYS }
 portfolio = entries.select { |e| e["portfolio"] }
-portfolio_html = TYPES.filter_map do |type|
-  items = portfolio.select { |e| e["type"] == type }
-  next if items.empty?
-
-  "<h3>#{esc(type)}</h3>\n#{list_html(items)}"
-end.join("\n")
-portfolio_html = "<p>準備中です。</p>" if portfolio_html.empty?
-
-repos_html = "<ul>\n#{repos.first(10).map { |r| repo_html(r) }.join("\n")}\n</ul>"
-grass_html = %(<p><a href="https://github.com/#{ORG}">#{grass}</a></p>)
+recent_portfolio = portfolio.select { |e| e["_date"] > today - PORTFOLIO_DAYS }
 
 FileUtils.rm_rf(DIST)
 FileUtils.mkdir_p(DIST)
 FileUtils.cp(File.join(ROOT, "style.css"), File.join(DIST, "style.css"))
 FileUtils.cp(File.join(ROOT, "icon.png"), File.join(DIST, "icon.png"))
-File.write(File.join(DIST, "index.html"), render("index.html", {
-  "TIMELINE" => timeline_html,
-  "PORTFOLIO" => portfolio_html,
-  "REPOS" => repos_html,
-  "GRASS" => grass_html
-}))
-File.write(File.join(DIST, "archive.html"), render("archive.html", { "TIMELINE" => list_html(entries) }))
+FileUtils.mkdir_p(File.join(DIST, "picoruby"))
+%w[init.iife.js picoruby.js picoruby.wasm].each do |name|
+  FileUtils.cp(File.join(Funicular::VENDOR_PICORUBY_DIR, "dist", name), File.join(DIST, "picoruby", name))
+end
+APP_SOURCES.each do |path|
+  FileUtils.mkdir_p(File.dirname(File.join(DIST, path)))
+  FileUtils.cp(File.join(ROOT, path), File.join(DIST, path))
+end
 
-puts "built: #{entries.size} entries, #{repos.size} repos, #{grass.scan('<rect').size} grass cells"
+write_page("index.html", "index.html", "/", {
+  "news" => news.map { |e| entry_state(e) },
+  "news_days" => NEWS_DAYS,
+  "portfolio" => recent_portfolio.map { |e| entry_state(e) },
+  "repos" => repos.first(REPOS_LIMIT).map { |r| repo_state(r) }
+}, { "ACTIVITY" => %(<p><a href="https://github.com/#{ORG}">#{grass}</a></p>) })
+write_page("archive.html", "list.html", "/archive.html", {
+  "entries" => entries.map { |e| entry_state(e) }
+}, { "TITLE" => "ニュースアーカイブ" })
+write_page("works.html", "list.html", "/works.html", {
+  "portfolio" => portfolio.map { |e| entry_state(e) }
+}, { "TITLE" => "過去の作品" })
+
+puts "built: #{entries.size} entries, #{repos.size} repos, #{grass.scan('<rect').size} grass cells, " \
+     "funicular #{Funicular::VERSION}, picoruby.wasm #{Funicular.vendored_wasm_version}"
