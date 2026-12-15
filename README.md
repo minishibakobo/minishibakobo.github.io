@@ -10,8 +10,9 @@
 - GitHub Actions（`.github/workflows/pages.yml`）が main への push 時と毎日06:00 JST にビルドし、artifact を GitHub Pages へデプロイする。pull request ではビルドだけを走らせる。生成物は commit しない。
 - ビルド時に GitHub API で org の public repo 概要を取得して静的に埋め込む。草は org に contribution calendar がないため、org 配下 repo の直近1年の全 commit を JST の日付で集計して SVG を自前生成し、ページに直接埋め込む。
 - API の取得に失敗したらビルドを止める。デプロイされないので、前回のサイトがそのまま表示され続ける。
-- 不変部分（屋号説明、草、リンク等）は`templates/index.html`と`templates/list.html`が持ち、`{{APP}}`等のプレースホルダへ生成部分を差し替える。
-- トップには直近30日のニュース、直近1年のポートフォリオ、最近更新したrepo10件を出す。全件は`archive.html`（ニュース）と`works.html`（ポートフォリオ）に出す。
+- 不変部分（屋号説明、草、リンク等）は`templates/index.html`が持ち、`{{APP}}`等のプレースホルダへ生成部分を差し替える。
+- ページは`index.html`1枚。直近30日のニュース、直近1年のポートフォリオ、最近更新したrepo10件をビルド時のHTMLに出す。
+- 「以前のニュース」「過去の作品」の全件は`__FUNICULAR_STATE__`のJSONにだけ持ち、DOMには出さない。開閉ボタンを押すとFunicularのcomponentが描画し、種別フィルタで絞れる。閉じるとDOMから外す。
 
 ## timeline.jsonl の書き方
 
@@ -46,7 +47,7 @@ bundle exec ruby test/hydration_check.rb
 ruby test/check_timeline.rb
 ```
 
-- `test/hydration_check.rb`: `dist/`をheadless Chromeで開き、hydrateがビルド時のDOMを使い回すこと、ブラウザでの描画がビルド時のHTMLと一致すること、consoleに何も出ないことを確かめる。GitHub Actionsでもビルドの後に走る。Chromeの場所は`CHROME`で変えられる。
+- `test/hydration_check.rb`: `dist/`をheadless Chromeで開き、hydrateがビルド時のDOMを使い回すこと、ブラウザでの描画がビルド時のHTMLと一致すること、consoleに何も出ないこと、「以前のニュース」を開く・種別で絞る・閉じるが動くことを確かめる。GitHub Actionsでもビルドの後に走る。Chromeの場所は`CHROME`で変えられる。
 - `test/check_timeline.rb`: `timeline.jsonl`の全リンクが開けること、記事を主リンクにした行のrepoリンクが記事内で言及されていることを確かめる。`timeline.jsonl`を編集したら走らせる。
 
 ## Pages 設定

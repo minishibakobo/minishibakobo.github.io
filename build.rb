@@ -192,14 +192,10 @@ write_page("index.html", "index.html", "/", {
   "news" => news.map { |e| entry_state(e) },
   "news_days" => NEWS_DAYS,
   "portfolio" => recent_portfolio.map { |e| entry_state(e) },
+  "archive" => entries.map { |e| entry_state(e) },
+  "works" => portfolio.map { |e| entry_state(e) },
   "repos" => repos.first(REPOS_LIMIT).map { |r| repo_state(r) }
 }, { "ACTIVITY" => %(<p><a href="https://github.com/#{ORG}">#{grass}</a></p>) })
-write_page("archive.html", "list.html", "/archive.html", {
-  "entries" => entries.map { |e| entry_state(e) }
-}, { "TITLE" => "ニュースアーカイブ" })
-write_page("works.html", "list.html", "/works.html", {
-  "portfolio" => portfolio.map { |e| entry_state(e) }
-}, { "TITLE" => "過去の作品" })
 
 puts "built: #{entries.size} entries, #{repos.size} repos, #{grass.scan('<rect').size} grass cells, " \
      "funicular #{Funicular::VERSION}, picoruby.wasm #{Funicular.vendored_wasm_version}"

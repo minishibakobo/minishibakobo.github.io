@@ -51,10 +51,39 @@ module SiteView
       span(class: "desc") { repo["description"] } if repo["description"]
     end
   end
+
+  # 開閉ボタン。閉じている間は中身をDOMに出さない。
+  def disclosure_button(label, entries, open_key, type_key)
+    opened = state[open_key]
+    button(type: "button", class: "toggle", "aria-expanded": opened.to_s,
+           onclick: ->(_event) { patch(open_key => !opened, type_key => nil) }) do
+      "#{label}（#{entries.size}件）"
+    end
+  end
+
+  # 種別フィルタ。entriesに出てくる種別だけを並べる。
+  def type_filter(entries, type_key)
+    current = state[type_key]
+    types = TYPES.select { |type| entries.any? { |entry| entry["type"] == type } }
+    div(class: "filter") do
+      [nil, *types].each do |type|
+        button(type: "button", "aria-pressed": (current == type).to_s,
+               onclick: ->(_event) { patch(type_key => type) }) { type || "すべて" }
+      end
+    end
+  end
+
+  def filtered(entries, type)
+    type ? entries.select { |entry| entry["type"] == type } : entries
+  end
 end
 
 class HomePage < Funicular::Component
   include SiteView
+
+  def initialize_state
+    { archive_open: false, archive_type: nil, works_open: false, works_type: nil }
+  end
 
   def render
     div do
@@ -65,12 +94,24 @@ class HomePage < Funicular::Component
         else
           entry_list(state[:news])
         end
-        p { a(href: "archive.html") { "以前のニュース" } }
+        disclosure_button("以前のニュース", state[:archive], :archive_open, :archive_type)
+        if state[:archive_open]
+          div(id: "archive") do
+            type_filter(state[:archive], :archive_type)
+            entry_list(filtered(state[:archive], state[:archive_type]))
+          end
+        end
       end
       section(id: "portfolio") do
         h2 { "ポートフォリオ" }
         portfolio_sections(state[:portfolio], "直近1年の作品はありません。")
-        p { a(href: "works.html") { "過去の作品" } }
+        disclosure_button("過去の作品", state[:works], :works_open, :works_type)
+        if state[:works_open]
+          div(id: "works") do
+            type_filter(state[:works], :works_type)
+            portfolio_sections(filtered(state[:works], state[:works_type]), "準備中です。")
+          end
+        end
       end
       section(id: "repos") do
         h2 { "最近更新したrepo" }
@@ -78,30 +119,6 @@ class HomePage < Funicular::Component
           state[:repos].each { |repo| repo_item(repo) }
         end
       end
-    end
-  end
-end
-
-class NewsArchivePage < Funicular::Component
-  include SiteView
-
-  def render
-    section(id: "news") do
-      h2 { "ニュースアーカイブ" }
-      entry_list(state[:entries])
-      p { a(href: "./") { "トップへ戻る" } }
-    end
-  end
-end
-
-class WorksPage < Funicular::Component
-  include SiteView
-
-  def render
-    section(id: "portfolio") do
-      h2 { "過去の作品" }
-      portfolio_sections(state[:portfolio], "準備中です。")
-      p { a(href: "./") { "トップへ戻る" } }
     end
   end
 end
