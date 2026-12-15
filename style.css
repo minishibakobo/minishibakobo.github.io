@@ -96,3 +96,34 @@ svg.grass {
   max-width: 100%;
   height: auto;
 }
+
+button {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 0.4em;
+  padding: 0 0.6em;
+  cursor: pointer;
+}
+
+.toggle::before {
+  content: "▸ ";
+}
+
+.toggle[aria-expanded="true"]::before {
+  content: "▾ ";
+}
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  margin: 0.8rem 0;
+}
+
+.filter button[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
