@@ -21,6 +21,7 @@ FUNICULAR_DIR = File.join(ROOT, "funicular")
 APP_SOURCES = %w[funicular/components/pages.rb funicular/initializer.rb].freeze
 ORG = "minishibakobo"
 NEWS_DAYS = 30
+NEWS_LIMIT = 5
 PORTFOLIO_DAYS = 365
 REPOS_LIMIT = 10
 JST = "+09:00"
@@ -170,7 +171,7 @@ repos = fetch_repos
 grass = org_grass_svg(repos)
 
 today = today_jst
-news = entries.select { |e| e["_date"] > today - NEWS_DAYS }
+news = entries.select { |e| e["_date"] > today - NEWS_DAYS }.first(NEWS_LIMIT)
 portfolio = entries.select { |e| e["portfolio"] }
 recent_portfolio = portfolio.select { |e| e["_date"] > today - PORTFOLIO_DAYS }
 
