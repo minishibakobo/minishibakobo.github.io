@@ -10,26 +10,26 @@ module SiteView
   def entry_item(entry)
     li do
       tag(:time, datetime: entry["date"]) { entry["date"] }
-      span(class: "type") { entry["type"] }
-      if entry["url"]
-        a(href: entry["url"], class: "title") { entry["title"] }
-      else
-        span(class: "title") { entry["title"] }
+      span(class: "body") do
+        span(class: "type") { entry["type"] }
+        if entry["url"]
+          a(href: entry["url"], class: "title") { entry["title"] }
+        else
+          span(class: "title") { entry["title"] }
+        end
+        span(class: "note") { entry["note"] } if entry["note"]
       end
       links = entry["links"] || []
       unless links.empty?
         span(class: "links") do
-          links.each do |link|
-            span { a(href: link["url"]) { link["label"] } }
-          end
+          links.each { |link| a(href: link["url"]) { link["label"] } }
         end
       end
-      span(class: "note") { entry["note"] } if entry["note"]
     end
   end
 
   def portfolio_sections(entries, empty_message)
-    div do
+    div(class: "groups") do
       if entries.empty?
         p { empty_message }
       else
@@ -37,8 +37,10 @@ module SiteView
           items = entries.select { |entry| entry["type"] == type }
           next if items.empty?
 
-          h3 { type }
-          entry_list(items)
+          div(class: "group") do
+            h3 { type }
+            entry_list(items)
+          end
         end
       end
     end
@@ -114,7 +116,7 @@ class HomePage < Funicular::Component
         end
       end
       section(id: "repos") do
-        h2 { "最近更新したrepo" }
+        h2 { "最近更新したリポジトリ" }
         ul do
           state[:repos].each { |repo| repo_item(repo) }
         end
