@@ -5,30 +5,28 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>微芝工房のホームページ</title>
 <meta name="description" content="微芝工房のホームページ">
+<meta name="theme-color" content="#c8352b">
 <link rel="icon" href="icon.png" type="image/png">
 <link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>微芝工房<span class="en">MINISHIBAKOBO</span></h1>
+  <h1><img class="seal" src="icon.png" alt="微芝工房" width="500" height="500"></h1>
+  <div class="intro">
+    <p class="lead">微芝工房は、<a href="https://bash0c7-homepage.bash0c7.workers.dev/">bash</a>の屋号です。PicoRubyとRubyで、マイコンやMacで動く小さな道具をつくり、登壇や記事で紹介しています。</p>
+    <p class="elsewhere"><a href="https://bash0c7-homepage.bash0c7.workers.dev/">個人ホームページ</a><a href="https://github.com/minishibakobo">GitHub</a></p>
+  </div>
 </header>
 <main>
-  <section id="about">
-    <h2>微芝工房について</h2>
-    <p>微芝工房は、<a href="https://bash0c7-homepage.bash0c7.workers.dev/">bash</a>の屋号です。</p>
-  </section>
   <div id="app">{{APP}}</div>
   <section id="activity">
-    <h2><a href="https://github.com/minishibakobo">https://github.com/minishibakobo</a>のアクティビティ</h2>
+    <h2>活動</h2>
+    <p class="caption"><a href="https://github.com/minishibakobo">github.com/minishibakobo</a>の直近1年のcommit</p>
     {{ACTIVITY}}
-  </section>
-  <section id="links">
-    <h2>リンク</h2>
-    <ul>
-      <li><a href="https://bash0c7-homepage.bash0c7.workers.dev/">bashの個人ホームページ</a></li>
-      <li><a href="https://github.com/minishibakobo">GitHub（minishibakobo）</a></li>
-    </ul>
   </section>
 </main>
 {{SCRIPTS}}

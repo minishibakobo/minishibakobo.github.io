@@ -109,7 +109,6 @@ def org_grass_svg(repos)
     end
   end
 
-  colors = %w[#e3e8dc #b7d8ae #7cb872 #3f7d3a #26551f]
   cell = 10
   gap = 3
   start = first - first.wday
@@ -119,7 +118,7 @@ def org_grass_svg(repos)
     y = date.wday * (cell + gap)
     count = counts[date]
     level = count.zero? ? 0 : [1 + Math.log2(count).floor, 4].min
-    %(<rect x="#{x}" y="#{y}" width="#{cell}" height="#{cell}" rx="2" fill="#{colors[level]}">) +
+    %(<rect x="#{x}" y="#{y}" width="#{cell}" height="#{cell}" rx="2" class="g#{level}">) +
       %(<title>#{date}: #{count} commits</title></rect>)
   end
   width = weeks * (cell + gap)
