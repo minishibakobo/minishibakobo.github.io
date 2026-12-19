@@ -11,7 +11,7 @@
 - ビルド時に GitHub API で org の public repo 概要を取得して静的に埋め込む。草は org に contribution calendar がないため、org 配下 repo の直近1年の全 commit を JST の日付で集計して SVG を自前生成し、ページに直接埋め込む。
 - API の取得に失敗したらビルドを止める。デプロイされないので、前回のサイトがそのまま表示され続ける。
 - 不変部分（屋号説明、草、リンク等）は`templates/index.html`が持ち、`{{APP}}`等のプレースホルダへ生成部分を差し替える。
-- ページは`index.html`1枚。直近30日のニュース、直近1年のポートフォリオ、最近更新したrepo10件をビルド時のHTMLに出す。
+- ページは`index.html`1枚。直近30日のうち新しい5件のニュース、直近1年のポートフォリオ、最近更新したrepo10件をビルド時のHTMLに出す。
 - 「以前のニュース」「過去の作品」の全件は`__FUNICULAR_STATE__`のJSONにだけ持ち、DOMには出さない。開閉ボタンを押すとFunicularのcomponentが描画し、種別フィルタで絞れる。閉じるとDOMから外す。
 
 ## timeline.jsonl の書き方
